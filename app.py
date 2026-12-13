@@ -152,11 +152,19 @@ def show_runs_calculator(result, digits):
         st.info("Enter a difference above zero.")
         return
     st.metric("Runs needed", f"{needed} paired runs" if result.paired else f"{needed} per model")
+    # Say how many runs the noise came from; the two models may differ.
+    n_a, n_b = result.summary_a.n, result.summary_b.n
+    if result.paired:
+        runs_used = f"{n_a} paired runs"
+    elif n_a == n_b:
+        runs_used = f"{n_a} runs per model"
+    else:
+        runs_used = f"{n_a} and {n_b} runs"
     st.caption(
         f"For an 80% chance of passing the {1 - result.confidence:.2f} bar, if the "
         f"run-to-run noise stays at `{result.noise:.{digits}f}`. This is an "
         f"approximation, and the noise is itself estimated from only "
-        f"{result.summary_a.n} runs, so treat the answer as a guide."
+        f"{runs_used}, so treat the answer as a guide."
     )
     if needed < 10:
         st.caption(

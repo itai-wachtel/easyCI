@@ -100,6 +100,16 @@ def test_paired_with_different_numbers_of_runs_shows_an_error():
     assert any("same number of runs" in message for message in errors(app))
 
 
+def test_independent_runs_can_have_different_numbers_of_runs():
+    app = open_app()
+    click(app, "Example: independent runs")
+    app.text_area[1].set_value("84.2, 83.8, 84.5, 84.1, 84.4, 84.0, 84.6").run()
+    assert not errors(app)
+    assert metrics(app)["Difference (Model B − Model A)"] == "+0.69"
+    captions = [caption.value for caption in app.caption]
+    assert any("estimated from only 5 and 7 runs" in caption for caption in captions)
+
+
 def test_scores_between_0_and_1_are_not_rounded_away():
     app = open_app()
     app.text_area[0].set_value("0.831, 0.839, 0.835, 0.840, 0.832")
