@@ -7,42 +7,54 @@
 
 import plotly.graph_objects as go
 
-# Colours for light and dark mode. Model A is always blue, model B always orange.
-# "surface", "ink" and the greys match the page theme in .streamlit/config.toml.
+# Monospace with equal-width digits, for every number shown in a chart.
+MONO = "JetBrains Mono, ui-monospace, monospace"
+
+# Colours for light and dark mode (rules: .claude/skills/scientific-ui/SKILL.md).
+# Model A is a neutral grey and model B the single accent colour, so each chart
+# has one highlighted series. "surface", "ink" and the greys match the page theme.
 COLOURS = {
     "light": {
-        "a": "#3b6fe0",
-        "b": "#e8743b",
-        "surface": "#f7f8fc",
-        "ink": "#1a1d3a",
-        "muted": "#8a8fa8",
-        "grid": "#e4e6f0",
-        "axis": "#cfd3e2",
+        "a": "#8A8A83",
+        "b": "#0F4C5C",
+        "surface": "#FFFFFF",
+        "ink": "#141413",
+        "muted": "#5C5C57",
+        "grid": "#EDEDE8",
+        "axis": "#E2E2DC",
     },
     "dark": {
-        "a": "#6f95f7",
-        "b": "#f08a52",
-        "surface": "#0c0f1e",
-        "ink": "#e6e8f4",
-        "muted": "#7f86a6",
-        "grid": "#1e2338",
-        "axis": "#2c3250",
+        "a": "#8E8E87",
+        "b": "#5FA3B3",
+        "surface": "#1C1C1A",
+        "ink": "#EDEDE8",
+        "muted": "#A3A39C",
+        "grid": "#262624",
+        "axis": "#2E2E2B",
     },
 }
 
 
-def _style(fig, colours, height):
-    """Settings shared by both charts: quiet grid, no background, small margins."""
+def _style(fig, colours, height, numeric_axis="y"):
+    """Settings shared by all charts: quiet grid, no background, small margins.
+
+    Numbers (the numeric axis, hover boxes) are set in the monospace font.
+    """
     fig.update_layout(
         height=height,
         margin=dict(l=70, r=20, t=20, b=60),  # room for the axis labels
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=colours["ink"], family="Inter, sans-serif"),  # the page's font
+        hoverlabel=dict(font_family=MONO, bordercolor=colours["axis"]),
         showlegend=False,
     )
     fig.update_xaxes(gridcolor=colours["grid"], linecolor=colours["axis"], zeroline=False)
     fig.update_yaxes(gridcolor=colours["grid"], linecolor=colours["axis"], zeroline=False)
+    if numeric_axis == "x":
+        fig.update_xaxes(tickfont_family=MONO)
+    else:
+        fig.update_yaxes(tickfont_family=MONO)
     return fig
 
 
@@ -85,7 +97,7 @@ def runs_plot(a, b, name_a, name_b, paired, dark=False, decimals=2):
             text=f"mean {mean:.{decimals}f}",
             showarrow=False,
             xanchor="right" if position == 0 else "left",
-            font=dict(color=colours["ink"], size=13),
+            font=dict(color=colours["ink"], size=13, family=MONO),
         )
         # The runs: one dot each, with a ring so overlapping dots stay visible.
         fig.add_trace(
@@ -153,7 +165,7 @@ def accuracy_plot(result, name_a, name_b, dark=False):
             text=f"{accuracy:.1f}%",
             showarrow=False,
             xanchor="left",
-            font=dict(color=colours["ink"], size=13),
+            font=dict(color=colours["ink"], size=13, family=MONO),
         )
 
     fig.update_xaxes(
@@ -182,7 +194,7 @@ def difference_plot(result, name_a, name_b, dark=False, unit="", decimals=2):
     fig = go.Figure()
 
     # The difference belongs to neither model, so it is drawn in the text
-    # colour rather than in model A's blue or model B's orange.
+    # colour rather than in either model's colour.
     fig.add_trace(
         go.Scatter(
             x=[result.ci_low, result.ci_high],
@@ -220,6 +232,6 @@ def difference_plot(result, name_a, name_b, dark=False, unit="", decimals=2):
         title_text=f"{name_b} minus {name_a}{unit}", range=[left - room, right + room]
     )
     fig.update_yaxes(visible=False, range=[-1, 1])
-    fig = _style(fig, colours, height=200)
+    fig = _style(fig, colours, height=200, numeric_axis="x")
     fig.update_layout(margin=dict(t=30))
     return fig

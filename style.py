@@ -1,99 +1,168 @@
 """The look of the page: CSS and small pieces of HTML. No maths and no logic.
 
 The colours and fonts of the built-in widgets come from .streamlit/config.toml.
-This file adds what the theme cannot do: the header, numbered sections, the
-verdict card and the footer. Colours here are see-through (rgba) wherever
-possible, so the same CSS works on the light and the dark background.
+This file adds what the theme cannot do: the masthead, section titles, the
+verdict card, monospace numbers and the footer.
+
+Style rules (.claude/skills/scientific-ui/SKILL.md): one accent colour, depth
+from 1px hairline borders instead of shadows, corners of at most 4px, and every
+statistic in a monospace font with digits of equal width.
 """
 
 from html import escape
 
 import streamlit as st
 
+# The same names in both modes, so the CSS below is written only once.
+PALETTES = {
+    "light": {
+        "bg": "#FAFAF8",
+        "surface": "#FFFFFF",
+        "ink": "#141413",
+        "muted": "#5C5C57",
+        "line": "#E2E2DC",
+        "accent": "#0F4C5C",
+        "accent_tint": "rgba(15, 76, 92, 0.06)",
+        # Verdict colours carry a meaning (real / borderline / none), so they
+        # are kept apart from the accent and always come with an icon and words.
+        "real": "#2E6B47",
+        "borderline": "#9A6512",
+        "none": "#5C5C57",
+    },
+    "dark": {
+        "bg": "#141413",
+        "surface": "#1C1C1A",
+        "ink": "#EDEDE8",
+        "muted": "#A3A39C",
+        "line": "#2E2E2B",
+        "accent": "#5FA3B3",
+        "accent_tint": "rgba(95, 163, 179, 0.08)",
+        "real": "#6FBF8E",
+        "borderline": "#D9A347",
+        "none": "#A3A39C",
+    },
+}
+
 CSS = """
 <style>
+:root {
+  --eci-bg: %(bg)s; --eci-surface: %(surface)s; --eci-ink: %(ink)s; --eci-muted: %(muted)s;
+  --eci-line: %(line)s; --eci-accent: %(accent)s; --eci-accent-tint: %(accent_tint)s;
+  --eci-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Depth comes from hairlines, never from shadows. */
+.stApp *, .stApp *::before, .stApp *::after { box-shadow: none !important; }
+
 /* Page width and the empty band Streamlit leaves at the top. */
-[data-testid="stMainBlockContainer"] { max-width: 880px; padding-top: 2.5rem; }
+[data-testid="stMainBlockContainer"] { max-width: 980px; padding-top: 2.2rem; }
 [data-testid="stHeader"] { background: transparent; }
 
-/* --- Header ------------------------------------------------------------ */
-.eci-hero {
-  position: relative; overflow: hidden;
-  padding: 2.2rem 2.2rem 1.9rem; margin-bottom: 1.6rem; border-radius: 1.25rem;
-  background:
-    radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.28), transparent 55%),
-    radial-gradient(circle at 95% 100%, rgba(236, 72, 153, 0.20), transparent 50%),
-    linear-gradient(135deg, rgba(79, 70, 229, 0.10), rgba(14, 165, 233, 0.06));
-  border: 1px solid rgba(99, 102, 241, 0.25);
+/* --- Left rail: compact parameter controls --------------------------------- */
+[data-testid="stSidebarContent"] { padding-top: 0.25rem; }
+[data-testid="stSidebarUserContent"] { padding: 0.5rem 1.1rem 2rem; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.6rem; }
+[data-testid="stSidebar"] label p { font-size: 0.85rem; }
+.eci-rail-brand {
+  font-weight: 650; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--eci-ink);
+  padding-bottom: 0.7rem; border-bottom: 1px solid var(--eci-line); margin-bottom: 0.2rem;
 }
+.eci-rail-brand span { color: var(--eci-accent); }
+.eci-rail-heading {
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--eci-muted); margin: 1rem 0 0.1rem;
+  padding-top: 0.8rem; border-top: 1px solid var(--eci-line);
+}
+
+/* --- Masthead -------------------------------------------------------------- */
+.eci-hero { padding: 0 0 1.3rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--eci-line); }
 .eci-eyebrow {
-  font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
-  color: #6366f1; margin-bottom: 0.4rem;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--eci-accent); margin-bottom: 0.5rem;
 }
-.eci-title {
-  font-size: 3.4rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em;
-  background: linear-gradient(90deg, #4f46e5, #8b5cf6 45%, #ec4899);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  display: inline-block;
-}
-.eci-tagline { font-size: 1.35rem; font-weight: 650; margin: 0.6rem 0 0.35rem; }
-.eci-lead { font-size: 1rem; opacity: 0.75; margin: 0 0 1.1rem; max-width: 38rem; }
-.eci-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.eci-title { font-size: 2.1rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.02em; color: var(--eci-ink); }
+.eci-lead { font-size: 1rem; color: var(--eci-muted); margin: 0.45rem 0 0.9rem; max-width: 42rem; }
+.eci-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .eci-badges span {
-  font-size: 0.8rem; font-weight: 500; padding: 0.3rem 0.75rem; border-radius: 999px;
-  background: rgba(127, 127, 160, 0.12); border: 1px solid rgba(127, 127, 160, 0.25);
+  font-size: 0.75rem; font-weight: 500; color: var(--eci-muted);
+  padding: 0.15rem 0.5rem; border: 1px solid var(--eci-line); border-radius: 2px;
 }
 
-/* --- Numbered section titles -------------------------------------------- */
-.eci-section { display: flex; align-items: center; gap: 0.75rem; margin: 2.2rem 0 0.4rem; }
-.eci-step {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 2rem; height: 2rem; border-radius: 0.6rem; flex: none;
-  font-weight: 700; font-size: 0.95rem; color: white;
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+/* --- Section titles in the main area ---------------------------------------- */
+.eci-section {
+  display: flex; align-items: baseline; gap: 0.65rem;
+  margin: 2rem 0 0.6rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--eci-line);
 }
-.eci-section-title { font-size: 1.6rem; font-weight: 750; letter-spacing: -0.02em; }
-.eci-section-note { font-size: 0.92rem; opacity: 0.7; margin: 0 0 0.8rem 2.75rem; }
+.eci-step { font-family: var(--eci-mono); font-size: 0.8rem; font-weight: 500; color: var(--eci-accent); }
+.eci-section-title { font-size: 1.25rem; font-weight: 650; letter-spacing: -0.01em; color: var(--eci-ink); }
+.eci-section-note { font-size: 0.9rem; color: var(--eci-muted); margin: 0 0 0.8rem; }
 
-/* --- Verdict card -------------------------------------------------------- */
+/* --- Verdict card ------------------------------------------------------------ */
 .eci-verdict {
-  display: flex; gap: 1rem; align-items: flex-start;
-  padding: 1.25rem 1.4rem; margin: 0.4rem 0 1.2rem; border-radius: 1rem;
-  border: 1px solid var(--eci-edge); background: var(--eci-tint);
-  border-left: 6px solid var(--eci-accent);
+  display: flex; gap: 0.9rem; align-items: flex-start;
+  padding: 1rem 1.2rem; margin: 0.3rem 0 1.1rem; border-radius: 4px;
+  background: var(--eci-surface); border: 1px solid var(--eci-line);
+  border-left: 3px solid var(--eci-state);
 }
-.eci-real { --eci-accent: #12b76a; --eci-edge: rgba(18, 183, 106, 0.35); --eci-tint: rgba(18, 183, 106, 0.09); }
-.eci-borderline { --eci-accent: #f59e0b; --eci-edge: rgba(245, 158, 11, 0.4); --eci-tint: rgba(245, 158, 11, 0.09); }
-.eci-none { --eci-accent: #8189a8; --eci-edge: rgba(129, 137, 168, 0.4); --eci-tint: rgba(129, 137, 168, 0.09); }
+.eci-real { --eci-state: %(real)s; }
+.eci-borderline { --eci-state: %(borderline)s; }
+.eci-none { --eci-state: %(none)s; }
 .eci-icon {
-  flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  flex: none; width: 1.7rem; height: 1.7rem; border-radius: 2px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.3rem; font-weight: 800; color: white; background: var(--eci-accent);
+  font-size: 0.95rem; font-weight: 700; color: var(--eci-state); border: 1px solid var(--eci-state);
 }
-.eci-verdict-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; }
-.eci-verdict-reason { opacity: 0.85; line-height: 1.5; }
-.eci-cautions { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--eci-edge); }
-.eci-cautions b { font-size: 0.9rem; }
-.eci-cautions ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
-.eci-cautions li { font-size: 0.92rem; opacity: 0.85; margin: 0.2rem 0; }
+.eci-verdict-title { font-size: 1.1rem; font-weight: 650; color: var(--eci-ink); margin-bottom: 0.2rem; }
+.eci-verdict-reason { color: var(--eci-muted); line-height: 1.55; }
+.eci-cautions { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--eci-line); }
+.eci-cautions b { font-size: 0.85rem; font-weight: 600; }
+.eci-cautions ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.eci-cautions li { font-size: 0.9rem; color: var(--eci-muted); margin: 0.15rem 0; }
 
-/* --- Number cards (st.metric inside bordered columns) --------------------- */
-[data-testid="stMetricLabel"] p { font-size: 0.85rem; font-weight: 600; opacity: 0.75; }
-[data-testid="stMetricValue"] { font-weight: 750; letter-spacing: -0.02em; }
+/* --- Bordered boxes (number cards, charts) sit on the white surface ----------- */
+[data-testid="stMain"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"],
+[data-testid="stMain"] [data-testid="stColumn"] {
+  background: var(--eci-surface);
+}
 
-/* --- Sub-headings of the results ------------------------------------------ */
-[data-testid="stMarkdownContainer"] h3 { font-weight: 700; letter-spacing: -0.01em; }
+/* --- Numbers: monospace, equal-width digits ------------------------------------ */
+[data-testid="stMetricLabel"] p { font-size: 0.8rem; font-weight: 500; color: var(--eci-muted); }
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+  font-family: var(--eci-mono); font-variant-numeric: tabular-nums;
+  font-weight: 500; font-size: 1.55rem; letter-spacing: -0.01em;
+}
+/* Numbers inside captions are written as `code`; show them as plain mono text. */
+[data-testid="stCaptionContainer"] code {
+  font-family: var(--eci-mono); font-variant-numeric: tabular-nums;
+  background: transparent; color: var(--eci-ink); padding: 0; font-size: 0.95em;
+}
+/* Tables: hairline rules, numbers in mono and right-aligned. */
+[data-testid="stTable"] table { border-collapse: collapse; width: 100%%; background: var(--eci-surface); }
+[data-testid="stTable"] th, [data-testid="stTable"] td {
+  border: none; border-bottom: 1px solid var(--eci-line); padding: 0.45rem 0.75rem;
+}
+[data-testid="stTable"] th { font-weight: 600; font-size: 0.8rem; color: var(--eci-muted); text-align: left !important; }
+[data-testid="stTable"] thead th:not(:first-child) { text-align: right !important; }
+[data-testid="stTable"] tbody th { color: var(--eci-ink); font-weight: 500; }
+[data-testid="stTable"] td {
+  font-family: var(--eci-mono); font-variant-numeric: tabular-nums; text-align: right !important;
+}
+.stCode code, .stCode pre { font-variant-numeric: tabular-nums; }
 
-/* --- Footer ---------------------------------------------------------------- */
+/* --- Sub-headings of the results ---------------------------------------------- */
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] h3 {
+  font-size: 1.05rem; font-weight: 600; letter-spacing: -0.005em; padding-top: 0.8rem;
+}
+
+/* --- Footer ------------------------------------------------------------------- */
 .eci-footer {
-  margin-top: 3.5rem; padding-top: 1.2rem; text-align: center;
-  font-size: 0.85rem; opacity: 0.6; border-top: 1px solid rgba(127, 127, 160, 0.25);
+  margin-top: 3rem; padding-top: 1rem; font-size: 0.8rem; color: var(--eci-muted);
+  border-top: 1px solid var(--eci-line);
 }
 </style>
 """
 
-ICONS = {"real": "✓", "borderline": "!", "none": "○"}
+ICONS = {"real": "✓", "borderline": "!", "none": "–"}
 
 
 def _html(text):
@@ -102,18 +171,17 @@ def _html(text):
     st.markdown(text, unsafe_allow_html=True)
 
 
-def inject_css():
-    st.markdown(CSS, unsafe_allow_html=True)
+def inject_css(dark=False):
+    st.markdown(CSS % PALETTES["dark" if dark else "light"], unsafe_allow_html=True)
 
 
 def hero():
     _html(
         '<div class="eci-hero">'
-        '<div class="eci-eyebrow">Statistics for ML experiments</div>'
-        '<div class="eci-title">easyCI</div>'
-        '<p class="eci-tagline">Is your model\'s improvement real, or just luck?</p>'
-        '<p class="eci-lead">Give easyCI the results of two models, and it tells you '
-        "how much of the difference between them you can trust.</p>"
+        '<div class="eci-eyebrow">easyCI · Statistics for ML experiments</div>'
+        '<div class="eci-title">Is your model\'s improvement real, or just luck?</div>'
+        '<p class="eci-lead">Give easyCI the results of two models in the panel on the '
+        "left, and it tells you how much of the difference between them you can trust.</p>"
         '<div class="eci-badges">'
         "<span>Permutation tests</span><span>Exact McNemar</span>"
         "<span>Confidence intervals</span><span>Validated by simulation</span>"
@@ -121,10 +189,20 @@ def hero():
     )
 
 
+def rail_brand():
+    """The app name at the top of the left rail."""
+    _html('<div class="eci-rail-brand">easy<span>CI</span></div>')
+
+
+def rail_heading(title):
+    """A small heading that separates groups of controls in the left rail."""
+    _html(f'<div class="eci-rail-heading">{escape(title)}</div>')
+
+
 def section(number, title, note=None):
-    """A numbered section title, like "① Scores", with an optional line under it."""
+    """A numbered section title in the main area, like "01 Results"."""
     _html(
-        f'<div class="eci-section"><span class="eci-step">{number}</span>'
+        f'<div class="eci-section"><span class="eci-step">{number:02d}</span>'
         f'<span class="eci-section-title">{escape(title)}</span></div>'
         + (f'<p class="eci-section-note">{escape(note)}</p>' if note else "")
     )

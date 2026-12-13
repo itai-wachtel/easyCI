@@ -154,7 +154,7 @@ def show_runs_calculator(result, digits):
     st.metric("Runs needed", f"{needed} paired runs" if result.paired else f"{needed} per model")
     st.caption(
         f"For an 80% chance of passing the {1 - result.confidence:.2f} bar, if the "
-        f"run-to-run noise stays at {result.noise:.{digits}f}. This is an "
+        f"run-to-run noise stays at `{result.noise:.{digits}f}`. This is an "
         f"approximation, and the noise is itself estimated from only "
         f"{result.summary_a.n} runs, so treat the answer as a guide."
     )
@@ -201,87 +201,89 @@ def is_dark():
 
 
 def seeds_screen():
-    style.section(1, "Scores", "Paste one score per training run, or start from an example.")
+    # The inputs go in the left rail; the results fill the main area.
+    with st.sidebar:
+        style.rail_heading("Scores")
+        st.caption("Paste one score per training run, or start from an example.")
+        st.button(
+            "Example: independent runs",
+            on_click=load_seed_example,
+            args=["independent"],
+            width="stretch",
+        )
+        st.button(
+            "Example: shared seeds",
+            on_click=load_seed_example,
+            args=["shared seeds"],
+            width="stretch",
+        )
 
-    example_1, example_2, _ = st.columns([1.4, 1.4, 2])
-    example_1.button(
-        "Example: independent runs",
-        on_click=load_seed_example,
-        args=["independent"],
-        width="stretch",
-    )
-    example_2.button(
-        "Example: shared seeds", on_click=load_seed_example, args=["shared seeds"], width="stretch"
-    )
+        # Starting values of the name boxes (only set the first time the page runs).
+        st.session_state.setdefault("name_a", "Model A")
+        st.session_state.setdefault("name_b", "Model B")
 
-    # Starting values of the name boxes (only set the first time the page runs).
-    st.session_state.setdefault("name_a", "Model A")
-    st.session_state.setdefault("name_b", "Model B")
-
-    left, right = st.columns(2)
-    with left:
         name_a = st.text_input("Name of the first model", key="name_a") or "Model A"
         text_a = st.text_area(
-            f"Scores of {name_a}", key="text_a", height=110, placeholder="83.1, 83.9, 83.5, ..."
+            f"Scores of {name_a}", key="text_a", height=90, placeholder="83.1, 83.9, 83.5, ..."
         )
         a = read_scores(text_a, name_a)
-    with right:
         name_b = st.text_input("Name of the second model", key="name_b") or "Model B"
         text_b = st.text_area(
-            f"Scores of {name_b}", key="text_b", height=110, placeholder="84.2, 83.8, 84.5, ..."
+            f"Scores of {name_b}", key="text_b", height=90, placeholder="84.2, 83.8, 84.5, ..."
         )
         b = read_scores(text_b, name_b)
-    st.caption(
-        "One score per training run, separated by commas, spaces or new lines. "
-        "Write decimals with a point: 83.1, not 83,1."
-    )
-
-    # Stay open while a file is loaded, so the columns that were picked show.
-    with st.expander("Or upload a CSV file", expanded=st.session_state.get("csv_file") is not None):
-        file = st.file_uploader(
-            "A file with one column of scores per model. The column titles become the names.",
-            type="csv",
-            key="csv_file",
-            on_change=load_scores_csv,
-            args=[True],
+        st.caption(
+            "Separate scores with commas, spaces or new lines. "
+            "Write decimals with a point: 83.1, not 83,1."
         )
-        if st.session_state.get("csv_error"):
-            st.error(st.session_state.csv_error)
-        elif file is not None:
-            # Let the user say which column is which model. This matters when
-            # the file has other number columns, such as the seed.
-            titles = list(score_columns(file))
-            pick_a, pick_b = st.columns(2)
-            pick_a.selectbox(
-                "Column of the first model", titles, key="csv_column_a", on_change=load_scores_csv
-            )
-            pick_b.selectbox(
-                "Column of the second model", titles, key="csv_column_b", on_change=load_scores_csv
-            )
 
-    style.section(2, "Settings")
+        # Stay open while a file is loaded, so the columns that were picked show.
+        with st.expander(
+            "Or upload a CSV file", expanded=st.session_state.get("csv_file") is not None
+        ):
+            file = st.file_uploader(
+                "A file with one column of scores per model. The column titles become the names.",
+                type="csv",
+                key="csv_file",
+                on_change=load_scores_csv,
+                args=[True],
+            )
+            if st.session_state.get("csv_error"):
+                st.error(st.session_state.csv_error)
+            elif file is not None:
+                # Let the user say which column is which model. This matters when
+                # the file has other number columns, such as the seed.
+                titles = list(score_columns(file))
+                st.selectbox(
+                    "Column of the first model",
+                    titles,
+                    key="csv_column_a",
+                    on_change=load_scores_csv,
+                )
+                st.selectbox(
+                    "Column of the second model",
+                    titles,
+                    key="csv_column_b",
+                    on_change=load_scores_csv,
+                )
 
-    paired = st.checkbox(
-        "Both models used the same seeds (paired)",
-        key="paired",
-        help="Tick this if run 1 of both models shared a seed, run 2 shared a seed, and so on.",
-    )
-    setting_1, setting_2 = st.columns(2)
-    with setting_1:
-        direction = st.radio(
-            "Which score is better?", ["Higher is better", "Lower is better"], horizontal=True
+        style.rail_heading("Settings")
+        paired = st.checkbox(
+            "Both models used the same seeds (paired)",
+            key="paired",
+            help="Tick this if run 1 of both models shared a seed, run 2 shared a seed, and so on.",
         )
-    with setting_2:
+        direction = st.radio("Which score is better?", ["Higher is better", "Lower is better"])
         confidence = confidence_box("seeds_confidence")
-    higher_is_better = direction == "Higher is better"
+        higher_is_better = direction == "Higher is better"
 
-    style.section(3, "Results")
+    style.section(1, "Results")
 
     if a is None or b is None:
-        st.info("Fix the scores marked in red above to see the results.")
+        st.info("Fix the scores marked in red in the left panel to see the results.")
         return
     if not a or not b:
-        st.info("Paste the scores of both models above, or load an example.")
+        st.info("Paste the scores of both models in the left panel, or load an example.")
         return
     try:
         result = run_compare(tuple(a), tuple(b), paired, higher_is_better, confidence)
@@ -324,20 +326,20 @@ def seeds_screen():
         st.metric(f"{name_b} is better", f"{result.superiority:.0%}")
         st.caption("Of the seeds." if paired else "Of all match-ups of one run against one run.")
 
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Model": [name_a, name_b],
-                "Mean": [result.summary_a.mean, result.summary_b.mean],
-                "Standard deviation": [result.summary_a.std, result.summary_b.std],
-                "Runs": [result.summary_a.n, result.summary_b.n],
-            }
-        ),
-        hide_index=True,
-        column_config={
-            "Mean": st.column_config.NumberColumn(format=f"%.{digits}f"),
-            "Standard deviation": st.column_config.NumberColumn(format=f"%.{digits}f"),
+    # st.table draws a plain HTML table, so style.py can set its numbers in
+    # monospace and right-align them (st.dataframe draws on a canvas).
+    summary = pd.DataFrame(
+        {
+            "Mean": [result.summary_a.mean, result.summary_b.mean],
+            "Standard deviation": [result.summary_a.std, result.summary_b.std],
+            "Runs": [result.summary_a.n, result.summary_b.n],
         },
+        index=pd.Index([name_a, name_b], name="Model"),
+    )
+    st.table(
+        summary.style.format(
+            {"Mean": f"{{:.{digits}f}}", "Standard deviation": f"{{:.{digits}f}}", "Runs": "{:d}"}
+        )
     )
 
     show_sentence(seed_sentence(result, verdict, name_a, name_b, digits))
@@ -368,25 +370,26 @@ def seeds_screen():
 
 
 def examples_screen():
-    style.section(
-        1,
-        "Results per test example",
-        "Upload a CSV file with one row per test example and one column per model: "
-        "1 if the model answered that example correctly, 0 if not. "
-        "The column titles become the model names.",
-    )
-    st.button("Example: 1,000 test examples", on_click=use_sample_answers)
-    upload = st.file_uploader("CSV file", type="csv", key="answers_file")
-    confidence = confidence_box("examples_confidence")
+    with st.sidebar:
+        style.rail_heading("Results per test example")
+        st.caption(
+            "A CSV file with one row per test example and one column per model: "
+            "1 if the model answered that example correctly, 0 if not. "
+            "The column titles become the model names."
+        )
+        st.button("Example: 1,000 test examples", on_click=use_sample_answers, width="stretch")
+        upload = st.file_uploader("CSV file", type="csv", key="answers_file")
+        style.rail_heading("Settings")
+        confidence = confidence_box("examples_confidence")
 
-    style.section(2, "Results")
+    style.section(1, "Results")
 
     if upload is not None:
         source = upload
     elif st.session_state.get("use_sample_answers"):
         source = SAMPLE_ANSWERS_FILE
     else:
-        st.info("Upload a CSV file above, or load the example.")
+        st.info("Upload a CSV file in the left panel, or load the example.")
         return
 
     try:
@@ -399,9 +402,9 @@ def examples_screen():
     if len(titles) > 2:
         # More than two right/wrong columns (one may be the true label, for
         # example), so the user has to say which two are the models.
-        pick_a, pick_b = st.columns(2)
-        name_a = pick_a.selectbox("Column of the first model", titles, index=0)
-        name_b = pick_b.selectbox("Column of the second model", titles, index=1)
+        with st.sidebar:
+            name_a = st.selectbox("Column of the first model", titles, index=0)
+            name_b = st.selectbox("Column of the second model", titles, index=1)
     result = run_compare_examples(tuple(columns[name_a]), tuple(columns[name_b]), confidence)
     table = result.table
 
@@ -411,19 +414,20 @@ def examples_screen():
     first, second, third = st.columns(3, border=True)
     with first:
         st.metric(f"Accuracy of {name_a}", f"{result.accuracy_a:.1f}%")
+        # Numbers in backticks are shown in monospace (see style.py).
         st.caption(
             f"{confidence:.0%} interval: "
-            f"{result.interval_a[0]:.1f}% to {result.interval_a[1]:.1f}%"
+            f"`{result.interval_a[0]:.1f}% to {result.interval_a[1]:.1f}%`"
         )
     with second:
         st.metric(f"Accuracy of {name_b}", f"{result.accuracy_b:.1f}%")
         st.caption(
             f"{confidence:.0%} interval: "
-            f"{result.interval_b[0]:.1f}% to {result.interval_b[1]:.1f}%"
+            f"`{result.interval_b[0]:.1f}% to {result.interval_b[1]:.1f}%`"
         )
     with third:
         st.metric(f"Difference ({name_b} − {name_a})", f"{result.difference:+.2f} points")
-        st.caption(f"Measured on {table.n:,} test examples.")
+        st.caption(f"Measured on `{table.n:,}` test examples.")
 
     fourth, fifth, sixth = st.columns(3, border=True)
     with fourth:
@@ -437,21 +441,23 @@ def examples_screen():
         st.caption("How often luck alone gives a split this uneven. Below 0.05 is the usual bar.")
     with sixth:
         st.metric("Disagreements", f"{table.only_a + table.only_b:,}")
-        st.caption(f"{name_a} won {table.only_a:,} of them and {name_b} won {table.only_b:,}.")
+        st.caption(
+            f"{name_a} won `{table.only_a:,}` of them and {name_b} won `{table.only_b:,}`."
+        )
 
     st.subheader("Where the models agree and disagree")
     st.caption(
         "Number of test examples in each group. Only the two disagreement "
         "groups can show which model is better."
     )
-    st.dataframe(
+    st.table(
         pd.DataFrame(
             {
                 f"{name_b} correct": [table.both_correct, table.only_b],
                 f"{name_b} wrong": [table.only_a, table.both_wrong],
             },
             index=[f"{name_a} correct", f"{name_a} wrong"],
-        )
+        ).style.format("{:,}")
     )
 
     st.info(
@@ -481,8 +487,8 @@ def examples_screen():
 
 # -------------------------------------------------------------- The page ---
 
-st.set_page_config(page_title="easyCI", page_icon="📊")
-style.inject_css()
+st.set_page_config(page_title="easyCI", page_icon="📊", initial_sidebar_state="expanded")
+style.inject_css(is_dark())
 style.hero()
 
 # Streamlit forgets an input box once it is off screen. Saving each value
@@ -491,7 +497,9 @@ for key in ["name_a", "name_b", "text_a", "text_b", "paired", "seeds_confidence"
     if key in st.session_state:
         st.session_state[key] = st.session_state[key]
 
-mode = st.radio("What results do you have?", [SEEDS_MODE, EXAMPLES_MODE], horizontal=True)
+with st.sidebar:
+    style.rail_brand()
+    mode = st.radio("What results do you have?", [SEEDS_MODE, EXAMPLES_MODE])
 
 if mode == SEEDS_MODE:
     seeds_screen()
